@@ -1,5 +1,5 @@
-version: "v15.0.0"
-seed_data: "ACS PUMS 5 year 2021"
+version: "v16.0.0"
+seed_data: "ACS PUMS 5 year 2024"
 comments: "No Comments"
 
 sql:
@@ -26,6 +26,11 @@ synthesis_runs:
     data: data
     output: output_gq_col
     num_processes: 1
+  - name: gq_pri
+    configs: [configs_gq_pri, configs_common]
+    data: data
+    output: output_gq_pri
+    num_processes: 1
   - name: gq_oth
     configs: [configs_gq_oth, configs_common]
     data: data
@@ -38,10 +43,4 @@ synthesis_runs:
     num_processes: 22
 
 years:
-  - 2022
-  - 2026
-  - 2029
-  - 2032
-  - 2035
-  - 2040
-  - 2050
+  - 2025

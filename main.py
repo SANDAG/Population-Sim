@@ -41,6 +41,7 @@ GQ_TYPES = {
     "gq_mil": {"seed_type_code": 1, "control_column": "gq_mil_pop", "control_name": "GQ_Military"},
     "gq_col": {"seed_type_code": 2, "control_column": "gq_college_pop", "control_name": "GQ_College"},
     "gq_oth": {"seed_type_code": 3, "control_column": "gq_other_pop", "control_name": "GQ_Other"},
+    "gq_pri": {"seed_type_code": 4, "control_column": "gq_prison_pop", "control_name": "GQ_Prison"},
 }
 
 def load_configs() -> tuple[dict, dict]:

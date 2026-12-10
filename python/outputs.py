@@ -33,7 +33,7 @@ def create_abm_outputs(
 
 def _synthetic_filenames(run_name: str) -> tuple[str, str]:
     """PopulationSim writes unsuffixed filenames for the household run, but
-    all GQ runs (regardless of type) write with a _gq suffix — the three GQ
+    all GQ runs (regardless of type) write with a _gq suffix — the four GQ
     types stay distinct by output directory, not by filename."""
     if run_name == "household":
         return "synthetic_households.csv", "synthetic_persons.csv"
@@ -126,6 +126,7 @@ def organize_outputs(year: int, config: dict, popsim_dir: Path, data_dir: Path, 
         "mgra_controls_gq_col.csv",
         "mgra_controls_gq_mil.csv",
         "mgra_controls_gq_oth.csv",
+        "mgra_controls_gq_pri.csv",
     ]
     for filename in control_files:
         shutil.copy2(data_dir / filename, year_output_dir / filename)

@@ -168,6 +168,7 @@ def get_control_data_from_local(run_folder: str) -> pd.DataFrame:
     gq_configs = {
         "gq_col": "configs_gq_col",
         "gq_mil": "configs_gq_mil",
+        "gq_pri": "configs_gq_pri",
         "gq_oth": "configs_gq_oth",
     }
     for name, config_dir in gq_configs.items():
