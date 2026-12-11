@@ -3,11 +3,13 @@ seed_data: "ACS PUMS 5 year 2024"
 comments: "No Comments"
 
 sql:
-  seed_households: "sql/seed_households.sql"
-  seed_persons: "sql/seed_persons.sql"
-  mgra_controls: "sql/mgra_controls.sql"
+  seed_households: "sp_seed_households"
+  seed_persons: "sp_seed_persons"
+  seed_year: 2024
+  mgra_controls: "sp_popsim_hhp_hh_controls"
+  mgra_gq_controls: "sp_popsim_gq_controls"
   region_controls: "sql/region_controls.sql"
-  mgrabase: "sql/mgrabase.sql"
+  mgrabase: "sp_mgrabase"
   load_to_database: True
 
 datalake:

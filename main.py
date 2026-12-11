@@ -51,9 +51,24 @@ def load_configs() -> tuple[dict, dict]:
         secrets = yaml.safe_load(file)
     return config, secrets
 
-def write_seed_files(engine, config: dict) -> None:
-    seed_households = get_seed_households(engine, config["sql"]["seed_households"])
-    seed_persons = get_seed_persons(engine, config["sql"]["seed_persons"])
+def write_seed_files(engine, config: dict, secrets: dict) -> None:
+    sql_config = config["sql"]
+    schema = secrets["sql"]["seed_schema"]
+    year = sql_config["seed_year"]
+    seed_households = get_seed_households(engine, schema, sql_config["seed_households"], year)
+    seed_persons = get_seed_persons(engine, schema, sql_config["seed_persons"], year)
+
+    for group in ("hh", "gq"):
+        households = seed_households[group].set_index("SERIALNO", verify_integrity=True)
+        persons = seed_persons[group]
+        persons["hhid"] = persons["SERIALNO"].map(households["hhid"])
+        if persons["hhid"].isna().any():
+            raise ValueError(f"{group} seed persons include records without matching seed households")
+        if not persons["gq_type"].eq(persons["SERIALNO"].map(households["gq_type"])).all():
+            raise ValueError(f"{group} seed household and person GQ classifications differ")
+        if not households.index.isin(persons["SERIALNO"]).all():
+            raise ValueError(f"{group} seed households include records without matching seed persons")
+        persons["hhid"] = persons["hhid"].astype(int)
 
     # Household seed
     seed_households["hh"].to_csv(DATA_DIR / "seed_households_hh.csv", index=False)
@@ -186,7 +201,8 @@ def main() -> None:
     # Input queries use fully qualified database names, so connect to master
     engine = get_engine(database="master")
 
-    write_seed_files(engine, config)
+    seed_engine = get_engine(database=secrets["sql"]["seed_database"])
+    write_seed_files(seed_engine, config, secrets)
 
     # One batch_id per execution, shared by every year's exported run_metadata
     batch_id = new_batch_id()

@@ -108,8 +108,7 @@ output_synthetic_population:
       - MIL
       - SCHL
       - OCCP
-      - WKW
-      - NAICSP
+      - WKWN
       - NAICS2
       - SOCP 
       - SOC2

@@ -81,7 +81,7 @@ def merge_synthetic_population(config: dict, popsim_dir: Path, year_output_dir: 
             MIL=lambda x: x["MIL"].fillna(0),
             SCHL=lambda x: x["SCHL"].fillna(0),
             OCCP=lambda x: x["OCCP"].fillna(0),
-            WKW=lambda x: x["WKW"].fillna(0),
+            WKWN=lambda x: x["WKWN"].fillna(0),
         )
     ).to_csv(year_output_dir / "synthetic_persons.csv", index=False)
 

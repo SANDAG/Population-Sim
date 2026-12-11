@@ -3,8 +3,32 @@
 import pandas as pd
 import sqlalchemy as sql
 
+def _read_seed(sql_engine: sql.engine, schema: str, procedure: str, year: int) -> pd.DataFrame:
+    preparer = sql_engine.dialect.identifier_preparer
+    procedure_name = f"{preparer.quote_identifier(schema)}.{preparer.quote_identifier(procedure)}"
+    with sql_engine.connect() as connection:
+        return pd.read_sql_query(
+            sql.text(f"EXEC {procedure_name} @year = :year"),
+            connection,
+            params={"year": year},
+        )
 
-def get_seed_households(sql_engine: sql.engine, query_file: str) -> dict:
+
+def _split_seed(seed: pd.DataFrame, sort_columns: list[str]) -> dict:
+    gq_type = pd.to_numeric(seed["gq_type"], errors="raise")
+    if gq_type.isna().any() or not gq_type.isin([0, 1, 2, 3, 4]).all():
+        raise ValueError("Seed data contains missing or unsupported gq_type values")
+
+    seed = seed.assign(gq_type=gq_type)
+    result = {}
+    for name, mask in (("hh", seed["gq_type"].eq(0)), ("gq", seed["gq_type"].ne(0))):
+        subset = seed.loc[mask].sort_values(by=sort_columns).copy()
+        subset["hhid"] = pd.factorize(subset["SERIALNO"])[0] + 1
+        result[name] = subset
+    return result
+
+
+def get_seed_households(sql_engine: sql.engine, schema: str, procedure: str, year: int) -> dict:
     """Get households seed files.
 
     Get the ACS PUMS households seed data, splitting by Group Quarters versus
@@ -12,7 +36,9 @@ def get_seed_households(sql_engine: sql.engine, query_file: str) -> dict:
 
     Args:
         sql_engine (sql.engine): SQL Database connection
-        query_file (str): SQL query file to return households seed data
+        schema (str): Stored procedure schema.
+        procedure (str): Household seed stored procedure name.
+        year (int): ACS seed data year.
 
     Returns:
         dict[pd.DataFrame, pd.DataFrame]: A two-element dictionary. The first
@@ -20,25 +46,11 @@ def get_seed_households(sql_engine: sql.engine, query_file: str) -> dict:
             and the second element, "hh", containing the Households households
             seed data.
     """
-    # Get seed data
-    with sql_engine.connect() as connection:
-        with open(query_file, "r") as query:
-            households = pd.read_sql_query(sql.text(query.read()), connection)
-
-    # Split into Group Quarters/non-Group Quarters
-    households_gq = households[households["TYPEHUGQ"].isin(["2", "3"])]
-    households_hh = households[households["TYPEHUGQ"] == "1"]
-
-    # Add the hhid field by sorting SERIALNO
-    households_gq = households_gq.sort_values(by="SERIALNO")
-    households_gq["hhid"] = pd.factorize(households_gq["SERIALNO"])[0] + 1
-    households_hh = households_hh.sort_values(by="SERIALNO")
-    households_hh["hhid"] = pd.factorize(households_hh["SERIALNO"])[0] + 1
-
-    return {"gq": households_gq, "hh": households_hh}
+    households = _read_seed(sql_engine, schema, procedure, year)
+    return _split_seed(households, ["SERIALNO"])
 
 
-def get_seed_persons(sql_engine: sql.engine, query_file: str) -> dict:
+def get_seed_persons(sql_engine: sql.engine, schema: str, procedure: str, year: int) -> dict:
     """Get persons seed files.
 
     Get the ACS PUMS persons seed data, splitting by Group Quarters versus
@@ -46,7 +58,9 @@ def get_seed_persons(sql_engine: sql.engine, query_file: str) -> dict:
 
     Args:
         sql_engine (sql.engine): SQL Database connection
-        query_file (str): SQL query file to return persons seed data
+        schema (str): Stored procedure schema.
+        procedure (str): Person seed stored procedure name.
+        year (int): ACS seed data year.
 
     Returns:
         dict[pd.DataFrame, pd.DataFrame]: A two-element dictionary. The first
@@ -54,19 +68,5 @@ def get_seed_persons(sql_engine: sql.engine, query_file: str) -> dict:
             the second element, "hh", containing the Households persons seed
             data.
     """
-    # Get seed data
-    with sql_engine.connect() as connection:
-        with open(query_file, "r") as query:
-            persons = pd.read_sql_query(sql.text(query.read()), connection)
-
-    # Split into Group Quarters/non-Group Quarters
-    persons_gq = persons[persons["TYPEHUGQ"].isin(["2", "3"])]
-    persons_hh = persons[persons["TYPEHUGQ"] == "1"]
-
-    # Add the hhid field by sorting SERIALNO
-    persons_gq = persons_gq.sort_values(by=["SERIALNO", "SPORDER"])
-    persons_gq["hhid"] = pd.factorize(persons_gq["SERIALNO"])[0] + 1
-    persons_hh = persons_hh.sort_values(by=["SERIALNO", "SPORDER"])
-    persons_hh["hhid"] = pd.factorize(persons_hh["SERIALNO"])[0] + 1
-
-    return {"gq": persons_gq, "hh": persons_hh}
+    persons = _read_seed(sql_engine, schema, procedure, year)
+    return _split_seed(persons, ["SERIALNO", "SPORDER"])

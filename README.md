@@ -20,14 +20,17 @@ The `secrets.yml` should mirror the following structure.
 sql:
   server: "<SQLInstanceName>" # SQL instance containing seed and control data
   schema: "<[SQLSchemaName]>" # E&F team Series 15 UDM schema to use for control data
+  seed_database: "<seed database name>" # unbracketed SQL identifier
+  seed_schema: "<seed stored procedure schema>" # unbracketed SQL identifier
   output_database: "<SQLoutputDatabaseName>" # Optional; only used by the Streamlit report app (report/report.py), not by the PopulationSim run
 ```
 3. **Update the `config.yml` configuration file** in the project root directory
 
 ```yaml
 sql:
-  seed_households: "sql/seed_households.sql" # household seed data query
-  seed_persons: "sql/seed_persons.sql" # person seed data query
+  seed_households: "sp_seed_households" # household seed stored procedure
+  seed_persons: "sp_seed_persons" # person seed stored procedure
+  seed_year: 2024 # ACS seed year passed to both procedures
   mgra_controls: "sql/mgra_controls.sql" # mgra controls data query
   region_controls: "sql/region_controls.sql" # region controls data query
   mgrabase: "sql/mgrabase.sql" # mgrabase file generation data query
@@ -47,6 +50,15 @@ years: # years for which to generate controls and run populationsim
   - 2040
   - 2050
 ```
+The seed procedures use `sql.server`, `sql.seed_database`, and `sql.seed_schema`
+from `secrets.yml`. Person outputs contain `WKWN` instead of `WKW` and no
+longer include `NAICSP`. The 2024 seed procedures use 2020 PUMAs; update
+`populationsim/data/geo_cross_walk.csv` to the same PUMA geography before running.
+Demographic and labor-force participation controls use the seed procedure's
+`ethnicity` categories; records with unclassified ethnicity match none of those
+controls. Job controls use `NAICS2` without a labor-force filter.
+Person input settings preserve `NAICS2` as text so numeric-only codes still
+match those expressions.
 
 4. **Update PopulationSim configuration files** (if necessary)
 

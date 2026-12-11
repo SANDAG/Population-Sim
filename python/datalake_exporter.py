@@ -178,7 +178,7 @@ def export_seed_csv(filepath, run_name, seed_type, folder_name, ts_str, containe
     try:
         string_columns = {"SERIALNO": "string"}
         if seed_type == "persons":
-            string_columns.update({"NAICSP": "string", "NAICS2": "string", "SOCP": "string"})
+            string_columns.update({"NAICS2": "string", "SOCP": "string"})
         table = pd.read_csv(filepath, dtype=string_columns)
         if folder_name.isdigit():
             table["year"] = int(folder_name)

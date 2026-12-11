@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 def load_control_definitions(run_dir: Path, configs_dir: Path) -> pd.DataFrame:
     """Prefer the run's archived definitions over current configurations."""
     active_path = run_dir / "controls.csv"
@@ -62,34 +61,6 @@ def get_benchmark_comparisons(
             if persons["gq_type"].isna().any():
                 raise ValueError("Synthetic persons have missing household/GQ classifications")
             persons = persons.loc[persons["gq_type"].eq(0)].copy()
-            # Match seed_persons.sql for job_*; lfp_* expressions separately use ESR 1-3.
-            if (
-                "race" not in persons
-                and benchmarks["expression"].str.contains(r"\.race\b").any()
-            ):
-                race_codes = pd.to_numeric(persons["RAC1P"], errors="raise")
-                hispanic_codes = pd.to_numeric(persons["HISP"], errors="raise")
-                persons["race"] = race_codes.map({
-                    1: "White alone",
-                    2: "Black or African American alone",
-                    3: "Other",
-                    4: "Other",
-                    5: "Other",
-                    6: "Asian alone",
-                    7: "Other",
-                    8: "Other",
-                    9: "Two or More Races",
-                })
-                persons.loc[
-                    hispanic_codes.notna() & hispanic_codes.ne(1), "race"
-                ] = "Hispanic"
-            if (
-                "laborforce" not in persons
-                and benchmarks["expression"].str.contains(r"\.laborforce\b").any()
-            ):
-                persons["laborforce"] = pd.to_numeric(
-                    persons["ESR"], errors="raise"
-                ).isin([1, 2, 3, 4, 5]).astype(int)
             populations["persons"] = persons
 
     rows = []
