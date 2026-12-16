@@ -230,23 +230,26 @@ def get_control_data_from_local(run_folder: str) -> pd.DataFrame:
         """
         if not isinstance(control_field, str):
             return "Uncategorized"
-        if control_field == "Total_HH":
+        if control_field in ("Total_HH", "hh"):
             return "Households"
-        elif control_field.startswith("HHSize_"):
+        elif control_field.startswith(("HHSize_", "hh_size")):
             return "Household Size"
-        elif control_field.startswith("HHInc_"):
+        elif control_field.startswith(("HHInc_", "hh_income_")):
             return "Household Income"
-        elif control_field.startswith("HHWork_"):
+        elif control_field.startswith(("HHWork_", "hh_workers")):
             return "Household Workers"
         elif control_field.startswith("HHChild_"):
             return "Household Children"
-        elif control_field in ["Male", "Female"]:
+        elif control_field in ["Male", "Female", "male", "female"]:
             return "Sex"
-        elif control_field == "Total_Pop":
+        elif control_field in ("Total_Pop", "hhp"):
             return "Household Population"
-        elif control_field.startswith("Age_"):
+        elif control_field.startswith(("Age_", "age_")):
             return "Age"
-        elif control_field in ["Asian", "Black", "Hispanic", "Other", "Two_or_more", "White"]:
+        elif control_field in [
+            "Asian", "Black", "Hispanic", "Other", "Two_or_more", "White",
+            "nh_asian", "nh_black", "hispanic", "nh_aian_nhpi", "nh_two_or_more", "nh_white",
+        ]:
             return "Race/Ethnicity"
         elif control_field.startswith("job_"):
             return "Labor Force"
