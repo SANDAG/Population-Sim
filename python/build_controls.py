@@ -1,65 +1,58 @@
 """ This module creates control files for use in populationsim."""
 
+from pathlib import Path
+
 import pandas as pd
-import re
 import sqlalchemy as sql
 
 
-def get_mgra_controls(
-    sql_engine: sql.engine, query_file: str, schema: str, year: int
+def _read_control_procedure(
+    sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int,
+    query: str = "EXEC {procedure} @run_id = :run_id, @year = :year",
 ) -> pd.DataFrame:
-    """Get mgra-level controls.
-
-    Args:
-        sql_engine (sql.engine): SQL Database connection
-        query_file (str): SQL query file to return mgra control data
-        schema (str): Database schema containing controls
-        year (int): Increment year of mgra controls
-
-    Returns:
-        pd.DataFrame: mgra-level controls
-    """
-    # Ensure input schema is contained by brackets
-    if re.fullmatch(r"^\[.+\]", schema) is None:
-        schema = "[" + schema + "]"
-
-    # Get control data
+    preparer = sql_engine.dialect.identifier_preparer
+    if schema.startswith("[") and schema.endswith("]"):
+        schema = schema[1:-1].replace("]]", "]")
+    procedure_name = f"{preparer.quote_identifier(schema)}.{preparer.quote_identifier(procedure)}"
     with sql_engine.connect() as connection:
-        with open(query_file, "r") as query:
-            controls = pd.read_sql_query(
-                sql.text(query.read().format(staging_schema=schema, year=year)),
-                connection,
-            )
+        return pd.read_sql_query(
+            sql.text(query.format(procedure=procedure_name)),
+            connection,
+            params={"run_id": run_id, "year": year},
+        )
 
-    return controls
+
+def get_mgra_controls(
+    sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int
+) -> pd.DataFrame:
+    """Get household MGRA controls from the configured stored procedure."""
+    return _read_control_procedure(sql_engine, procedure, schema, run_id, year)
 
 
 def get_region_controls(
-    sql_engine: sql.engine, query_file: str, schema: str, econ_file: str, year: int
+    sql_engine: sql.engine, procedure: str, schema: str, econ_file: str,
+    run_id: int, year: int, query_file: Path,
 ) -> pd.DataFrame:
     """Get region-level controls.
 
     Args:
         sql_engine (sql.engine): SQL Database connection
-        query_file (str): SQL query file to return mgra control data
-        schema (str): Database schema containing controls
+        procedure (str): MGRA base stored procedure name
+        schema (str): Stored procedure schema
         econ_file (str): File path to economic control totals
+        run_id (int): Control database run identifier
         year (int): Increment year of mgra controls
+        query_file (Path): SQL template used to call the MGRA base procedure
 
     Returns:
         pd.DataFrame: region-level controls
     """
-    # Ensure input schema is contained by brackets
-    if re.fullmatch(r"^\[.+\]", schema) is None:
-        schema = "[" + schema + "]"
-
-    # Get SQL control data
-    with sql_engine.connect() as connection:
-        with open(query_file, "r") as query:
-            sql_controls = pd.read_sql_query(
-                sql.text(query.read().format(staging_schema=schema, year=year)),
-                connection,
-            )
+    mgra_base = _read_control_procedure(
+        sql_engine, procedure, schema, run_id, year, query_file.read_text(encoding="utf-8")
+    )
+    military_gq = mgra_base["gq_mil"].sum(min_count=1)
+    if pd.isna(military_gq):
+        raise ValueError("MGRA base procedure returned no military GQ population")
 
     # Get Economic control data
     # Remove Military Group Quarters Region total from Job Type 2
@@ -69,7 +62,7 @@ def get_region_controls(
             index="region", columns="Label", values=str(year), aggfunc="sum", dropna=True
         )
         .reset_index()
-        .assign(job_2=lambda x: x["job_2"] - sql_controls["gq_mil"][0])[
+        .assign(job_2=lambda x: x["job_2"] - military_gq)[
             [
                 "region",
                 "job_1",
