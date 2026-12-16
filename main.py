@@ -38,10 +38,10 @@ FINAL_OUTPUT_DIR = ROOT_DIR / "output"   # post-processed, year-stamped output
 # Single source of truth so seed and control splits can't drift out of sync
 # if a type is ever added, renamed, or a key gets typo'd in only one place.
 GQ_TYPES = {
-    "gq_mil": {"seed_type_code": 1, "control_column": "gq_mil_pop", "control_name": "GQ_Military"},
-    "gq_col": {"seed_type_code": 2, "control_column": "gq_college_pop", "control_name": "GQ_College"},
-    "gq_oth": {"seed_type_code": 3, "control_column": "gq_other_pop", "control_name": "GQ_Other"},
-    "gq_pri": {"seed_type_code": 4, "control_column": "gq_prison_pop", "control_name": "GQ_Prison"},
+    "gq_mil": {"seed_type_code": 1, "control_column": "gq_mil", "control_name": "GQ_Military"},
+    "gq_col": {"seed_type_code": 2, "control_column": "gq_college", "control_name": "GQ_College"},
+    "gq_oth": {"seed_type_code": 3, "control_column": "gq_other", "control_name": "GQ_Other"},
+    "gq_pri": {"seed_type_code": 4, "control_column": "gq_prison", "control_name": "GQ_Prison"},
 }
 
 def load_configs() -> tuple[dict, dict]:
@@ -90,6 +90,11 @@ def write_seed_files(engine, config: dict, secrets: dict) -> None:
         persons_subset.to_csv(DATA_DIR / f"seed_persons_{name}.csv", index=False)
 
 def write_gq_control_files(mgra_controls: pd.DataFrame) -> None:
+    required = {"mgra", *(spec["control_column"] for spec in GQ_TYPES.values())}
+    missing = required.difference(mgra_controls.columns)
+    if missing:
+        raise ValueError(f"MGRA GQ controls missing required columns: {', '.join(sorted(missing))}")
+
     for name, spec in GQ_TYPES.items():
         pop_col = spec["control_column"]
         control_name = spec["control_name"]
@@ -109,23 +114,29 @@ def write_gq_control_files(mgra_controls: pd.DataFrame) -> None:
         if subset.empty:
             logging.warning("No MGRAs with %s > 0 — %s control file is empty", pop_col, name)
 
-def write_control_files(engine, config: dict, secrets: dict, year: int) -> None:
+def write_control_files(control_engine, config: dict, secrets: dict, year: int) -> None:
     mgra_controls = get_mgra_controls(
-        sql_engine=engine,
-        query_file=config["sql"]["mgra_controls"],
+        sql_engine=control_engine,
+        procedure=config["sql"]["mgra_controls"],
         schema=secrets["sql"]["schema"],
+        run_id=config["sql"]["run_id"],
         year=year,
     )
     mgra_controls.to_csv(DATA_DIR / "mgra_controls.csv", index=False)
-    write_gq_control_files(mgra_controls)
-
     get_region_controls(
-        sql_engine=engine,
-        query_file=config["sql"]["region_controls"],
+        sql_engine=control_engine,
+        procedure=config["sql"]["mgrabase"],
         schema=secrets["sql"]["schema"],
         econ_file=config["economic_controls"],
+        run_id=config["sql"]["run_id"],
         year=year,
+        query_file=ROOT_DIR / config["sql"]["region_controls"],
     ).to_csv(DATA_DIR / "region_controls.csv", index=False)
+
+    raise RuntimeError(
+        "MGRA-level GQ controls are unavailable; the configured GQ procedure "
+        "returns regional totals only."
+    )
 
 def run_simulation(configs_dirs: list[Path], data_dir: Path, output_dir: Path, num_processes: int = 1) -> None:
     cmd = [sys.executable, str(POPSIM_DIR / "run_populationsim.py")]
@@ -139,11 +150,11 @@ def run_simulation(configs_dirs: list[Path], data_dir: Path, output_dir: Path, n
     subprocess.run(cmd, check=True, cwd=POPSIM_DIR)
     logging.info("Simulation run successful: %s", output_dir.name)
 
-def process_year(year: int, engine, config: dict, secrets: dict, batch_id: str) -> None:
+def process_year(year: int, engine, control_engine, config: dict, secrets: dict, batch_id: str) -> None:
     folder = "populationsim/data/"
 
     print(f"Building controls for {year}")
-    write_control_files(engine, config, secrets, year)
+    write_control_files(control_engine, config, secrets, year)
 
     for run in config["synthesis_runs"]:
         print(f"Running populationsim: {run['name']} ({year})")
@@ -200,6 +211,7 @@ def main() -> None:
 
     # Input queries use fully qualified database names, so connect to master
     engine = get_engine(database="master")
+    control_engine = get_engine(database=secrets["sql"]["control_database"])
 
     seed_engine = get_engine(database=secrets["sql"]["seed_database"])
     write_seed_files(seed_engine, config, secrets)
@@ -207,7 +219,7 @@ def main() -> None:
     # One batch_id per execution, shared by every year's exported run_metadata
     batch_id = new_batch_id()
     for year in config["years"]:
-        process_year(year, engine, config, secrets, batch_id)
+        process_year(year, engine, control_engine, config, secrets, batch_id)
 
     logging.info("All years processed successfully.")
 

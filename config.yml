@@ -9,7 +9,8 @@ sql:
   mgra_controls: "sp_popsim_hhp_hh_controls"
   mgra_gq_controls: "sp_popsim_gq_controls"
   region_controls: "sql/region_controls.sql"
-  mgrabase: "sp_mgrabase"
+  mgrabase: "sp_mgra_base"
+  run_id: 27
   load_to_database: True
 
 datalake:
