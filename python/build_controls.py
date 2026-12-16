@@ -5,28 +5,14 @@ from pathlib import Path
 import pandas as pd
 import sqlalchemy as sql
 
-
-def _read_control_procedure(
-    sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int,
-    query: str = "EXEC {procedure} @run_id = :run_id, @year = :year",
-) -> pd.DataFrame:
-    preparer = sql_engine.dialect.identifier_preparer
-    if schema.startswith("[") and schema.endswith("]"):
-        schema = schema[1:-1].replace("]]", "]")
-    procedure_name = f"{preparer.quote_identifier(schema)}.{preparer.quote_identifier(procedure)}"
-    with sql_engine.connect() as connection:
-        return pd.read_sql_query(
-            sql.text(query.format(procedure=procedure_name)),
-            connection,
-            params={"run_id": run_id, "year": year},
-        )
+from python.db import read_control_procedure
 
 
 def get_mgra_controls(
     sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int
 ) -> pd.DataFrame:
     """Get household MGRA controls from the configured stored procedure."""
-    return _read_control_procedure(sql_engine, procedure, schema, run_id, year)
+    return read_control_procedure(sql_engine, procedure, schema, run_id, year)
 
 
 def get_region_controls(
@@ -47,7 +33,7 @@ def get_region_controls(
     Returns:
         pd.DataFrame: region-level controls
     """
-    mgra_base = _read_control_procedure(
+    mgra_base = read_control_procedure(
         sql_engine, procedure, schema, run_id, year, query_file.read_text(encoding="utf-8")
     )
     military_gq = mgra_base["gq_mil"].sum(min_count=1)

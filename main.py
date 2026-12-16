@@ -150,7 +150,7 @@ def run_simulation(configs_dirs: list[Path], data_dir: Path, output_dir: Path, n
     subprocess.run(cmd, check=True, cwd=POPSIM_DIR)
     logging.info("Simulation run successful: %s", output_dir.name)
 
-def process_year(year: int, engine, control_engine, config: dict, secrets: dict, batch_id: str) -> None:
+def process_year(year: int, control_engine, config: dict, secrets: dict, batch_id: str) -> None:
     folder = "populationsim/data/"
 
     print(f"Building controls for {year}")
@@ -175,9 +175,10 @@ def process_year(year: int, engine, control_engine, config: dict, secrets: dict,
 
     create_abm_outputs(
         year=year,
-        sql_engine=engine,
-        query_file=config["sql"]["mgrabase"],
+        sql_engine=control_engine,
+        procedure=config["sql"]["mgrabase"],
         schema=secrets["sql"]["schema"],
+        run_id=config["sql"]["run_id"],
         final_output_dir=FINAL_OUTPUT_DIR,
     )
 
@@ -209,8 +210,6 @@ def main() -> None:
                 "config.yml and the SAS token environment variable"
             )
 
-    # Input queries use fully qualified database names, so connect to master
-    engine = get_engine(database="master")
     control_engine = get_engine(database=secrets["sql"]["control_database"])
 
     seed_engine = get_engine(database=secrets["sql"]["seed_database"])
@@ -219,7 +218,7 @@ def main() -> None:
     # One batch_id per execution, shared by every year's exported run_metadata
     batch_id = new_batch_id()
     for year in config["years"]:
-        process_year(year, engine, control_engine, config, secrets, batch_id)
+        process_year(year, control_engine, config, secrets, batch_id)
 
     logging.info("All years processed successfully.")
 

@@ -1,6 +1,23 @@
 from pathlib import Path
+import pandas as pd
 import yaml
 import sqlalchemy as sql
+
+
+def read_control_procedure(
+    sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int,
+    query: str = "EXEC {procedure} @run_id = :run_id, @year = :year",
+) -> pd.DataFrame:
+    preparer = sql_engine.dialect.identifier_preparer
+    if schema.startswith("[") and schema.endswith("]"):
+        schema = schema[1:-1].replace("]]", "]")
+    procedure_name = f"{preparer.quote_identifier(schema)}.{preparer.quote_identifier(procedure)}"
+    with sql_engine.connect() as connection:
+        return pd.read_sql_query(
+            sql.text(query.format(procedure=procedure_name)),
+            connection,
+            params={"run_id": run_id, "year": year},
+        )
 
 
 def get_engine(database=None):

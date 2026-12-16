@@ -2,31 +2,22 @@ import logging
 import os
 from pathlib import Path
 import pandas as pd
-import re
 import shutil
 import sqlalchemy as sql
 
+from python.db import read_control_procedure
 from python.reporting import write_benchmark_comparisons
 
 
 def create_abm_outputs(
-    year: int, sql_engine: sql.engine, query_file: str, schema: str, final_output_dir: Path
+    year: int, sql_engine: sql.engine, procedure: str, schema: str,
+    run_id: int, final_output_dir: Path,
 ) -> None:
     """Generate the mgrabase ABM output. Synthetic household/person merging
     now happens in organize_outputs(), which must run before this."""
-    # Ensure input schema is contained by brackets
-    if re.fullmatch(r"^\[.+\]", schema) is None:
-        schema = "[" + schema + "]"
-
     year_output_dir = final_output_dir / str(year)
 
-    # Get and write mgrabase file
-    with sql_engine.connect() as connection:
-        with open(query_file, "r") as query:
-            mgrabase = pd.read_sql_query(
-                sql.text(query.read().format(staging_schema=schema, year=year)),
-                connection,
-            )
+    mgrabase = read_control_procedure(sql_engine, procedure, schema, run_id, year)
     mgrabase.to_csv(year_output_dir / f"mgra15_based_input_{year}.csv", index=False)
 
     logging.info(f"ABM outputs created for {year}")
