@@ -50,7 +50,3 @@ job_11,region,persons,350000,job_11,(persons.NAICS2 == '71')
 job_12,region,persons,350000,job_12,(persons.NAICS2 == '721')
 job_13,region,persons,350000,job_13,(persons.NAICS2 == '722')
 job_14,region,persons,350000,job_14,(persons.NAICS2 == '81')
-lfp_black,region,persons,1225000,lfp_black,"(persons.ethnicity == 'Non-Hispanic, Black') & ((persons.ESR == 1) | (persons.ESR == 2) | (persons.ESR == 3))"
-lfp_hispanic,region,persons,1225000,lfp_hispanic,(persons.ethnicity == 'Hispanic') & ((persons.ESR == 1) | (persons.ESR == 2) | (persons.ESR == 3))
-lfp_other,region,persons,1225000,lfp_other,"((persons.ethnicity == 'Non-Hispanic, AIAN or NHPI') | (persons.ethnicity == 'Non-Hispanic, Two or More Races') | (persons.ethnicity == 'Non-Hispanic, Asian')) & ((persons.ESR == 1) | (persons.ESR == 2) | (persons.ESR == 3))"
-lfp_white,region,persons,1225000,lfp_white,"(persons.ethnicity == 'Non-Hispanic, White') & ((persons.ESR == 1) | (persons.ESR == 2) | (persons.ESR == 3))"

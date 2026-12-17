@@ -5,12 +5,12 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypedDict
 
-import pandas as pd
 import yaml
 
 # User-defined modules
-from python.build_controls import get_mgra_controls, get_region_controls
+from python.build_controls import get_gq_controls, get_mgra_controls, get_region_controls
 from python.build_seed_data import get_seed_households, get_seed_persons
 from python.outputs import create_abm_outputs, organize_outputs
 from python.datalake_exporter import (
@@ -33,15 +33,20 @@ CONFIGS_COMMON_DIR = POPSIM_DIR / "configs_common"
 OUTPUT_DIR  = POPSIM_DIR / "output"
 FINAL_OUTPUT_DIR = ROOT_DIR / "output"   # post-processed, year-stamped output
 
-# Registry of GQ types — one entry per type, used to split both the seed
-# extract (write_seed_files) and the control file (write_gq_control_files).
+class GQType(TypedDict):
+    seed_type_code: int
+    pop_type: str
+    control_name: str
+
+
+# Registry of GQ types — one entry per type, used for both seed and controls.
 # Single source of truth so seed and control splits can't drift out of sync
 # if a type is ever added, renamed, or a key gets typo'd in only one place.
-GQ_TYPES = {
-    "gq_mil": {"seed_type_code": 1, "control_column": "gq_mil", "control_name": "GQ_Military"},
-    "gq_col": {"seed_type_code": 2, "control_column": "gq_college", "control_name": "GQ_College"},
-    "gq_oth": {"seed_type_code": 3, "control_column": "gq_other", "control_name": "GQ_Other"},
-    "gq_pri": {"seed_type_code": 4, "control_column": "gq_prison", "control_name": "GQ_Prison"},
+GQ_TYPES: dict[str, GQType] = {
+    "gq_mil": {"seed_type_code": 1, "pop_type": "Group Quarters - Military", "control_name": "GQ_Military"},
+    "gq_col": {"seed_type_code": 2, "pop_type": "Group Quarters - College", "control_name": "GQ_College"},
+    "gq_oth": {"seed_type_code": 3, "pop_type": "Group Quarters - Other", "control_name": "GQ_Other"},
+    "gq_pri": {"seed_type_code": 4, "pop_type": "Group Quarters - Institutional Correctional Facilities", "control_name": "GQ_Prison"},
 }
 
 def load_configs() -> tuple[dict, dict]:
@@ -53,7 +58,7 @@ def load_configs() -> tuple[dict, dict]:
 
 def write_seed_files(engine, config: dict, secrets: dict) -> None:
     sql_config = config["sql"]
-    schema = secrets["sql"]["seed_schema"]
+    schema = secrets["sql"]["schema"]
     year = sql_config["seed_year"]
     seed_households = get_seed_households(engine, schema, sql_config["seed_households"], year)
     seed_persons = get_seed_persons(engine, schema, sql_config["seed_persons"], year)
@@ -89,18 +94,25 @@ def write_seed_files(engine, config: dict, secrets: dict) -> None:
         hh_subset.to_csv(DATA_DIR / f"seed_households_{name}.csv", index=False)
         persons_subset.to_csv(DATA_DIR / f"seed_persons_{name}.csv", index=False)
 
-def write_gq_control_files(mgra_controls: pd.DataFrame) -> None:
-    required = {"mgra", *(spec["control_column"] for spec in GQ_TYPES.values())}
-    missing = required.difference(mgra_controls.columns)
-    if missing:
-        raise ValueError(f"MGRA GQ controls missing required columns: {', '.join(sorted(missing))}")
-
+def write_gq_control_files(control_engine, config: dict, secrets: dict, year: int) -> None:
     for name, spec in GQ_TYPES.items():
-        pop_col = spec["control_column"]
         control_name = spec["control_name"]
+        controls = get_gq_controls(
+            sql_engine=control_engine,
+            procedure=config["sql"]["mgra_gq_controls"],
+            schema=secrets["sql"]["schema"],
+            run_id=config["sql"]["run_id"],
+            year=year,
+            pop_type=spec["pop_type"],
+        )
+        missing = {"mgra", "pop"}.difference(controls.columns)
+        if missing:
+            raise ValueError(
+                f"MGRA GQ controls for {name} missing required columns: {', '.join(sorted(missing))}"
+            )
 
-        subset = mgra_controls.loc[mgra_controls[pop_col] > 0, ["mgra", pop_col]].copy()
-        subset = subset.rename(columns={pop_col: control_name})
+        subset = controls[["mgra", "pop"]].copy()
+        subset = subset[subset["pop"] > 0].rename(columns={"pop": control_name})
 
         # Total_GQ is the "total" control PopulationSim's total_hh_control setting
         # expects — structurally required alongside the type-specific target,
@@ -112,7 +124,7 @@ def write_gq_control_files(mgra_controls: pd.DataFrame) -> None:
         subset.to_csv(DATA_DIR / f"mgra_controls_{name}.csv", index=False)
 
         if subset.empty:
-            logging.warning("No MGRAs with %s > 0 — %s control file is empty", pop_col, name)
+            logging.warning("No MGRAs with pop > 0 — %s control file is empty", name)
 
 def write_control_files(control_engine, config: dict, secrets: dict, year: int) -> None:
     mgra_controls = get_mgra_controls(
@@ -133,10 +145,7 @@ def write_control_files(control_engine, config: dict, secrets: dict, year: int) 
         query_file=ROOT_DIR / config["sql"]["region_controls"],
     ).to_csv(DATA_DIR / "region_controls.csv", index=False)
 
-    raise RuntimeError(
-        "MGRA-level GQ controls are unavailable; the configured GQ procedure "
-        "returns regional totals only."
-    )
+    write_gq_control_files(control_engine, config, secrets, year)
 
 def run_simulation(configs_dirs: list[Path], data_dir: Path, output_dir: Path, num_processes: int = 1) -> None:
     cmd = [sys.executable, str(POPSIM_DIR / "run_populationsim.py")]

@@ -1,4 +1,6 @@
 from pathlib import Path
+from typing import Optional, Union
+
 import pandas as pd
 import yaml
 import sqlalchemy as sql
@@ -7,16 +9,21 @@ import sqlalchemy as sql
 def read_control_procedure(
     sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int,
     query: str = "EXEC {procedure} @run_id = :run_id, @year = :year",
+    *, pop_type: Optional[str] = None,
 ) -> pd.DataFrame:
     preparer = sql_engine.dialect.identifier_preparer
     if schema.startswith("[") and schema.endswith("]"):
         schema = schema[1:-1].replace("]]", "]")
     procedure_name = f"{preparer.quote_identifier(schema)}.{preparer.quote_identifier(procedure)}"
+    params: dict[str, Union[int, str]] = {"run_id": run_id, "year": year}
+    if pop_type is not None:
+        query += ", @pop_type = :pop_type"
+        params["pop_type"] = pop_type
     with sql_engine.connect() as connection:
         return pd.read_sql_query(
             sql.text(query.format(procedure=procedure_name)),
             connection,
-            params={"run_id": run_id, "year": year},
+            params=params,
         )
 
 

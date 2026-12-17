@@ -19,10 +19,9 @@ The `secrets.yml` should mirror the following structure.
 ```yaml
 sql:
   server: "<SQLInstanceName>" # SQL instance containing seed and control data
-  schema: "<[SQLSchemaName]>" # E&F team Series 15 UDM schema to use for control data
+  schema: "<SQLSchemaName>" # control stored procedure and legacy staging schema
+  control_database: "<control database name>" # database containing control procedures
   seed_database: "<seed database name>" # unbracketed SQL identifier
-  seed_schema: "<seed stored procedure schema>" # unbracketed SQL identifier
-  output_database: "<SQLoutputDatabaseName>" # Optional; only used by the Streamlit report app (report/report.py), not by the PopulationSim run
 ```
 3. **Update the `config.yml` configuration file** in the project root directory
 
@@ -31,9 +30,11 @@ sql:
   seed_households: "sp_seed_households" # household seed stored procedure
   seed_persons: "sp_seed_persons" # person seed stored procedure
   seed_year: 2024 # ACS seed year passed to both procedures
-  mgra_controls: "sql/mgra_controls.sql" # mgra controls data query
-  region_controls: "sql/region_controls.sql" # region controls data query
-  mgrabase: "sql/mgrabase.sql" # mgrabase file generation data query
+  mgra_controls: "sp_popsim_hhp_hh_controls" # household MGRA controls procedure
+  mgra_gq_controls: "sp_popsim_gq_controls" # MGRA GQ controls procedure
+  run_id: 27 # completed control database run passed to the control procedures
+  region_controls: "sql/region_controls.sql" # stored procedure call for regional controls
+  mgrabase: "sp_mgra_base" # MGRA base procedure used for regional controls and ABM output
   load_to_database: True # Write outputs to the Azure datalake (for ingestion by the Databricks pipeline); set to False to skip the export
 
 datalake:
@@ -42,13 +43,7 @@ datalake:
 economic_controls: "data/Economic Team Region Controls.csv" # region economic controls provided by SANDAG's Economics Team
 
 years: # years for which to generate controls and run populationsim
-  - 2022
-  - 2026
-  - 2029
-  - 2032
-  - 2035
-  - 2040
-  - 2050
+  - 2025
 ```
 The seed procedures use `sql.server`, `sql.seed_database`, and `sql.seed_schema`
 from `secrets.yml`. Person outputs contain `WKWN` instead of `WKW` and no
@@ -59,6 +54,20 @@ Demographic and labor-force participation controls use the seed procedure's
 controls. Job controls use `NAICS2` without a labor-force filter.
 Person input settings preserve `NAICS2` as text so numeric-only codes still
 match those expressions.
+
+Household MGRA controls use `sql.control_database` and `sql.schema` from
+`secrets.yml` and the configured `run_id` and year. Regional controls use the
+same database, schema, run ID and year with `mgrabase`, summing its MGRA
+military GQ values before subtracting them from `job_2`. The SQL call is read
+from `sql/region_controls.sql`. The ABM MGRA base output also uses `mgrabase`
+with that database, schema, run ID and year, and retains the procedure's columns.
+GQ controls use the same database, schema, run ID and year with
+`mgra_gq_controls`, called once per GQ population type. Its `mgra` and `pop`
+columns provide the MGRA-level targets for the corresponding GQ run.
+The household procedure's column names are used directly; the `control_field`
+entries in `populationsim/configs/controls.csv` map them to the fitting targets.
+The household procedure does not provide the `HHChild_0` and `HHChild_1Plus`
+reporting benchmarks; their target values are unavailable in new outputs.
 
 4. **Update PopulationSim configuration files** (if necessary)
 

@@ -15,6 +15,16 @@ def get_mgra_controls(
     return read_control_procedure(sql_engine, procedure, schema, run_id, year)
 
 
+def get_gq_controls(
+    sql_engine: sql.engine, procedure: str, schema: str, run_id: int, year: int,
+    pop_type: str,
+) -> pd.DataFrame:
+    """Get MGRA controls for one group quarters population."""
+    return read_control_procedure(
+        sql_engine, procedure, schema, run_id, year, pop_type=pop_type
+    )
+
+
 def get_region_controls(
     sql_engine: sql.engine, procedure: str, schema: str, econ_file: str,
     run_id: int, year: int, query_file: Path,
@@ -65,10 +75,6 @@ def get_region_controls(
                 "job_12",
                 "job_13",
                 "job_14",
-                "lfp_black",
-                "lfp_hispanic",
-                "lfp_other",
-                "lfp_white",
             ]
         ]
     )
