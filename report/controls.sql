@@ -9,7 +9,6 @@ SELECT
          WHEN [controls].[control_field] LIKE 'Age_%' THEN 'Age'
          WHEN [controls].[control_field] IN ('Asian', 'Black', 'Hispanic', 'Other', 'Two_or_more', 'White') THEN 'Race/Ethnicity'
          WHEN [controls].[control_field] LIKE 'job_%' THEN 'Labor Force'
-         WHEN [controls].[control_field] LIKE 'lfp_%' THEN 'Civilian Labor Force'
          WHEN [controls].[control_field] LIKE 'gq__%' THEN 'Group Quarters'
          ELSE NULL END AS [Category],
     [controls].[control_field] AS [Control Field],

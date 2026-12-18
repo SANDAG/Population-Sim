@@ -52,31 +52,21 @@ def get_region_controls(
 
     # Get Economic control data
     # Remove Military Group Quarters Region total from Job Type 2
+    economic_controls = pd.read_csv(econ_file)
     controls = (
-        pd.read_csv(econ_file)
+        economic_controls
         .pivot_table(
             index="region", columns="Label", values=str(year), aggfunc="sum", dropna=True
         )
         .reset_index()
-        .assign(job_2=lambda x: x["job_2"] - military_gq)[
-            [
-                "region",
-                "job_1",
-                "job_2",
-                "job_3",
-                "job_4",
-                "job_5",
-                "job_6",
-                "job_7",
-                "job_8",
-                "job_9",
-                "job_10",
-                "job_11",
-                "job_12",
-                "job_13",
-                "job_14",
-            ]
-        ]
+        .assign(job_2=lambda x: x["job_2"] - military_gq)
     )
 
-    return controls
+    job_columns = [f"job_{i}" for i in range(1, 15)]
+    missing = [column for column in job_columns if column not in controls]
+    if missing:
+        raise ValueError(
+            f"Economic controls missing required job labels: {', '.join(missing)}"
+        )
+
+    return controls[["region", *job_columns]]

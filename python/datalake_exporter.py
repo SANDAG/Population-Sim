@@ -106,7 +106,7 @@ def get_lake_name(name):
 
 # Setting explicit data types. 
 # Columns whose type pandas would otherwise guess per file.
-# values are whole numbers in some runs and decimals in others (e.g. lfp_* targets),
+# values are whole numbers in some runs and decimals in others,
 # so without this some files are int64 and others float64, and Databricks Auto Loader moves the
 # mismatched files' values to _rescued_data. this change fixes that.
 _PARQUET_DTYPES = {

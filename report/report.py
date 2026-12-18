@@ -253,8 +253,6 @@ def get_control_data_from_local(run_folder: str) -> pd.DataFrame:
             return "Race/Ethnicity"
         elif control_field.startswith("job_"):
             return "Labor Force"
-        elif control_field.startswith("lfp_"):
-            return "Civilian Labor Force"
         elif control_field == "Total_GQ" or control_field.startswith("GQ_"):
             return "Group Quarters"
         return None
