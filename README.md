@@ -4,7 +4,7 @@
 
 This repository is dedicated to running PopulationSim, a powerful demographic simulation tool used by SANDAG to translate marginal control totals produced by the Estimates & Forecast team to micro-simulated households and persons for use by SANDAG's Activity-Based Model team.
 
-PopulationSim is well-suited for generating detailed household and person-level synthetic populations based on sample data and control totals. It is a important component in urban planning and transportation modeling. Learn more about PopulationSim in its [official documentation](https://activitysim.github.io/populationsim/).
+PopulationSim is well-suited for generating detailed household and person-level synthetic populations based on sample data and control totals. It is an important component in urban planning and transportation modeling. Learn more about PopulationSim in its [official documentation](https://activitysim.github.io/populationsim/).
 
 ## Getting Started
 
@@ -19,13 +19,17 @@ The `secrets.yml` should mirror the following structure.
 ```yaml
 sql:
   server: "<SQLInstanceName>" # SQL instance containing seed and control data
-  schema: "<SQLSchemaName>" # control stored procedure and legacy staging schema
+  schema: "<SQLSchemaName>" # schema containing seed and control stored procedures
   control_database: "<control database name>" # database containing control procedures
   seed_database: "<seed database name>" # unbracketed SQL identifier
 ```
 3. **Update the `config.yml` configuration file** in the project root directory
 
 ```yaml
+version: "v16.0.0"
+seed_data: "ACS PUMS 5 year 2024"
+comments: "No Comments"
+
 sql:
   seed_households: "sp_seed_households" # household seed stored procedure
   seed_persons: "sp_seed_persons" # person seed stored procedure
@@ -45,15 +49,15 @@ economic_controls: "data/Economic Team Region Controls.csv" # region economic co
 years: # years for which to generate controls and run populationsim
   - 2025
 ```
-The seed procedures use `sql.server`, `sql.seed_database`, and `sql.seed_schema`
+The seed procedures use `sql.server`, `sql.seed_database`, and `sql.schema`
 from `secrets.yml`. Person outputs contain `WKWN` instead of `WKW` and no
-longer include `NAICSP`. The 2024 seed procedures use 2020 PUMAs; update
-`populationsim/data/geo_cross_walk.csv` to the same PUMA geography before running.
-Demographic and labor-force participation controls use the seed procedure's
-`ethnicity` categories; records with unclassified ethnicity match none of those
-controls. Job controls use `NAICS2` without a labor-force filter.
-Person input settings preserve `NAICS2` as text so numeric-only codes still
-match those expressions.
+longer include `NAICSP`. The 2024 seed procedures use 2020 PUMA boundaries;
+`populationsim/data/geo_cross_walk.csv` is the Series 16 MGRA-to-PUMA crosswalk.
+Demographic controls use the seed procedure's `ethnicity` categories; records
+with unclassified ethnicity match none of those controls. Job controls use
+`NAICS2` without a labor-force filter.
+`NAICS2` is returned as text by the stored procedure, so no special dtype setting
+is required in the PopulationSim person input configuration.
 
 Household MGRA controls use `sql.control_database` and `sql.schema` from
 `secrets.yml` and the configured `run_id` and year. Regional controls use the
@@ -71,7 +75,7 @@ reporting benchmarks; their target values are unavailable in new outputs.
 
 4. **Update PopulationSim configuration files** (if necessary)
 
-   - SANDAG commonly sets the `populationsim/conigs_mp/settings.yaml` file such that `multiprocess: True`, `num_processes: 22`, `multiprocess_steps: num_processes: 22` to enable the maximum level of multiprocessing using the 22 San Diego PUMAS as the `slice_geography: PUMA`. If at least 22 logical processors are not available (not advised due to long run times), it is suggested to set both `num_processes:` configurations to the number of logical processors.
+   - The Series 16 configuration uses the five synthesis runs in `config.yml`: four GQ runs and one household run. The household run sets 22 processes, matching the 22 San Diego PUMAs. Shared multiprocessing settings are in `populationsim/configs_mp/settings.yaml`; lower `num_processes` only if the computer has fewer logical processors available.
    - See the PopulationSim [official documentation](https://activitysim.github.io/populationsim/)
 
 5. **Run the `main.py` entry point file** from the project root directory:
@@ -85,17 +89,15 @@ Once completed, the output folder will contain subfolders for each year specifie
 
 | File                            | Description                                                                 |
 | ------------------------------- | --------------------------------------------------------------------------- |
-| synthetic_persons_gq.csv        | PopulationSim output synthetic group quarters persons                       |
-| synthetic_persons.csv           | PopulationSim output synthetic persons (non-group quarters)                 |
-| synthetic*persons*`year`.csv    | Combined synthetic persons file for use by the Activity-Based Model team    |
-| synthetic_households_gq.csv     | PopulationSim output synthetic group quarters households                    |
-| synthetic_households.csv        | PopulationSim output synthetic households (non-group quarters)              |
-| synthetic*households*`year`.csv | Combined synthetic households file for use by the Activity-Based Model team |
-| mgra15*based_input*`year`.csv   | The mgrabase file for use by the Activity-Based Model team                  |
+| synthetic_persons_gq.csv        | PopulationSim output synthetic group-quarters persons                         |
+| synthetic_persons.csv           | Combined synthetic persons file for use by the Activity-Based Model team      |
+| synthetic_households_gq.csv     | PopulationSim output synthetic group-quarters households                      |
+| synthetic_households.csv        | Combined synthetic households file for use by the Activity-Based Model team   |
+| mgra15_based_input_`year`.csv   | The mgrabase file for use by the Activity-Based Model team                  |
 | timing_log.csv                  | PopulationSim log of process runtimes                                       |
 
 
-If running PopulationSim as an _official run_ for use by SANDAG's QA and/or Activity-Based Model teams, update the version tracker at: `\\sandag.org\transdata\socioec\Current_Projects\SR15\version_history.xlsx`
+If running PopulationSim as an _official run_ for use by SANDAG's QA and/or Activity-Based Model teams, update the version tracker at: `\\sandag.org\transdata\socioec\Current_Projects\SR16\version_history.xlsx`
 
 *Note: This is temporary until ABM team feels comfortable with use of production SQL database*
 
@@ -111,7 +113,7 @@ This repository contains a Streamlit app that generates validation reports for P
 #### Prerequisites
 Before generating the report, ensure that you have the following:
 - Set the proper SQL instance and database containing PopulationSim outputs in the `secrets.yml`.
-- Are running in a Python virtual environment with all required dependencies listed in the `environment.yml`.
+- Use the project environment created with `uv sync`; the dependencies are listed in `pyproject.toml`.
 
 #### Generate validation reports
 Run the Streamlit app in the base project directory with the following command.
