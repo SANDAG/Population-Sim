@@ -108,11 +108,11 @@ The Databricks pipeline that ingests and transforms these exports (bronze/silver
 
 
 ### Streamlit Report App
-This repository contains a Streamlit app that generates validation reports for PopulationSim outputs stored in SANDAG's production database. You can use it to visualize the results of the run interactively using Streamlit's easy-to-use interface. The documentation can be found here https://docs.streamlit.io/.
+This repository contains a Streamlit app that generates validation reports for local PopulationSim outputs. You can use it to visualize the results of the run interactively using Streamlit's easy-to-use interface. The documentation can be found here https://docs.streamlit.io/.
 
 #### Prerequisites
 Before generating the report, ensure that you have the following:
-- Set the proper SQL instance and database containing PopulationSim outputs in the `secrets.yml`.
+- Complete a run with outputs in the `output` directory. The report does not require a SQL connection or `secrets.yml`.
 - Use the project environment created with `uv sync`; the dependencies are listed in `pyproject.toml`.
 
 #### Generate validation reports

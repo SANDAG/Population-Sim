@@ -1,20 +1,15 @@
 import pandas as pd
 import plotly.express as px
 import matplotlib.pyplot as plt
-from IPython.display import display
-import yaml
 import streamlit as st
-import sqlalchemy as sql
 import os
 from pathlib import Path
 from datetime import datetime
 import re
 
 import sys
-from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from python.db import get_engine
 from python.reporting import get_benchmark_comparisons, load_control_definitions
 
 @st.cache_data
@@ -35,26 +30,6 @@ def build_scatter_plot(
     fig.add_hline(y=0, line_dash="dash", line_color="black")
 
     return fig
-
-
-@st.cache_data
-def get_control_data(run_id: str, _sql_engine: sql.engine) -> pd.DataFrame:
-    with _sql_engine.connect() as connection:
-        with open("./report/controls.sql", "r") as query:
-            return pd.read_sql_query(
-                sql.text(query.read().format(run_id=run_id)),
-                connection,
-            )
-
-
-@st.cache_data
-def get_run_metadata(_sql_engine: sql.engine) -> pd.DataFrame:
-    with _sql_engine.connect() as connection:
-        with open("./report/metadata.sql", "r") as query:
-            return pd.read_sql_query(
-                sql.text(query.read()),
-                connection,
-            )
 
 
 @st.cache_data
@@ -320,70 +295,30 @@ def summarize_controls(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
-# Get SQL engine
-engine = get_engine()
-
-
-# Load run metadata
-run_df = get_run_metadata(_sql_engine=engine)
 local_run_df = get_local_run_metadata()
 
+st.sidebar.markdown("### 📁 Local Output Runs")
+if local_run_df.empty:
+    st.sidebar.info("No local runs found in the output directory.")
+    st.stop()
 
-# --- Source Toggle ---
-source_options = ["Database"]
-if not local_run_df.empty:
-    source_options.append("Local Output")
-source_choice = st.sidebar.radio("Choose data source:", source_options, index=0)
-
-# --- Show only the relevant table and selection ---
-selection = None
-source_type = None
-
-if source_choice == "Database":
-    st.sidebar.markdown("### 📊 Database Runs")
-    st.sidebar.markdown("Select a PopulationSim run to view validation results.")
-    db_selection = st.sidebar.dataframe(
-        data=run_df[["run_id", "staging_schema", "year", "date", "user", "version"]],
-        hide_index=True,
-        column_config={"year": st.column_config.TextColumn("year", max_chars=4)},
-        on_select="rerun",
-        selection_mode="single-row",
-        key="db_runs"
-    )
-    if db_selection["selection"]["rows"]:
-        selection = db_selection
-        source_type = "database"
-elif source_choice == "Local Output":
-    st.sidebar.markdown("### 📁 Local Output Runs")
-    local_selection = st.sidebar.dataframe(
-        data=local_run_df[["run_id", "folder", "year", "date", "version"]],
-        hide_index=True,
-        column_config={"year": st.column_config.TextColumn("year", max_chars=4)},
-        on_select="rerun",
-        selection_mode="single-row",
-        key="local_runs"
-    )
-    if local_selection["selection"]["rows"]:
-        selection = local_selection
-        source_type = "local"
+selection = st.sidebar.dataframe(
+    data=local_run_df[["run_id", "folder", "year", "date", "version"]],
+    hide_index=True,
+    column_config={"year": st.column_config.TextColumn("year", max_chars=4)},
+    on_select="rerun",
+    selection_mode="single-row",
+    key="local_runs"
+)
 
 # Set the user selection if provided
 if selection and selection["selection"]["rows"]:
     idx = selection["selection"]["rows"][0]
     
-    # Get run details based on source type
-    if source_type == "database":
-        run_id = run_df.iloc[idx]["run_id"]
-        comments = run_df.iloc[idx]["comments"]
-        controls_df = get_control_data(run_id=run_id, _sql_engine=engine)
-        # Normalize geography to lowercase for consistency
-        controls_df["geography"] = controls_df["geography"].str.lower()
-        controls_df["Status"] = "Fitting Control"
-    else:
-        run_id = local_run_df.iloc[idx]["run_id"]
-        run_folder = local_run_df.iloc[idx]["folder"]
-        comments = f"Local run from output/{run_folder}/"
-        controls_df = get_control_data_from_local(run_folder=run_folder)
+    run_id = local_run_df.iloc[idx]["run_id"]
+    run_folder = local_run_df.iloc[idx]["folder"]
+    comments = f"Local run from output/{run_folder}/"
+    controls_df = get_control_data_from_local(run_folder=run_folder)
 
     # Display report title and run selected
     st.markdown("<h1>PopulationSim Validation</h1>", unsafe_allow_html=True)
@@ -442,6 +377,7 @@ if selection and selection["selection"]["rows"]:
         category = st.selectbox(
             "Pick a category to analyze",
             controls_df[controls_df["geography"] == "puma"]["Category"].unique(),
+            key="puma_category",
         )
 
         # For the selected category
@@ -505,6 +441,7 @@ if selection and selection["selection"]["rows"]:
         category = st.selectbox(
             "Pick a category to analyze",
             controls_df[controls_df["geography"] == "mgra"]["Category"].unique(),
+            key="mgra_category",
         )
 
         # For the selected category
