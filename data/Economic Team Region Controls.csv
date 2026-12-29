@@ -13,12 +13,12 @@ region,Control,Label,2025,2026,2029,2032,2035,2040,2050,2060
 1,"Jobs - Professional, scientific, and technical services",job_4,173302,0,0,0,0,0,0,0
 1,Jobs - Management of companies and enterprises,job_5,17989,0,0,0,0,0,0,0
 1,"Jobs - Administrative, support, waste management, and remediation services",job_4,94901,0,0,0,0,0,0,0
-1,Jobs - Educational services; private,job_14,66297,0,0,0,0,0,0,0
-1,Jobs - Health care and social assistance,job_6,130239,0,0,0,0,0,0,0
-1,"Jobs - Arts, entertainment, and recreation",job_7,217886,0,0,0,0,0,0,0
-1,Jobs - Accommodation,job_11,33943,0,0,0,0,0,0,0
-1,Jobs - Food Service,job_12,25156,0,0,0,0,0,0,0
-1,Jobs - Other services (except public administration),job_13,87879,0,0,0,0,0,0,0
+1,Jobs - Other services (except public administration),job_14,66297,0,0,0,0,0,0,0
+1,Jobs - Educational services; private,job_6,130239,0,0,0,0,0,0,0
+1,Jobs - Health care and social assistance,job_7,217886,0,0,0,0,0,0,0
+1,"Jobs - Arts, entertainment, and recreation",job_11,33943,0,0,0,0,0,0,0
+1,Jobs - Accommodation,job_12,25156,0,0,0,0,0,0,0
+1,Jobs - Food Service,job_13,87879,0,0,0,0,0,0,0
 1,Jobs - State and Local Government,job_1,58987,0,0,0,0,0,0,0
 1,Jobs - Federal Civilian,job_1,41373,0,0,0,0,0,0,0
 1,Jobs - Federal Military,job_2,109193,0,0,0,0,0,0,0
